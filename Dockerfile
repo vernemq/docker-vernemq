@@ -1,7 +1,8 @@
-FROM debian:trixie-slim
+FROM debian:trixie-slim AS runtime
 
 
 RUN apt-get update && \
+    apt-get -y upgrade && \
     apt-get -y install bash procps openssl iproute2 curl jq libsnappy-dev net-tools nano adduser && \
     rm -rf /var/lib/apt/lists/* && \
     addgroup --gid 10000 vernemq && \
