@@ -1,3 +1,17 @@
+{{- $readOnlyRoot := dig "readOnlyRootFilesystem" false (.Values.containerSecurityContext | default dict) -}}
+{{- /* With a read-only root the chart provides what the entrypoint and nodetool
+write, except where extraVolumeMounts or additionalEnv already do. */ -}}
+{{- $extraMountPaths := list -}}
+{{- range .Values.extraVolumeMounts -}}
+{{- $extraMountPaths = append $extraMountPaths .mountPath -}}
+{{- end -}}
+{{- $additionalEnvNames := list -}}
+{{- range .Values.additionalEnv -}}
+{{- $additionalEnvNames = append $additionalEnvNames .name -}}
+{{- end -}}
+{{- $writableEtc := and $readOnlyRoot (not (has "/vernemq/etc" $extraMountPaths)) -}}
+{{- $writableTmp := and $readOnlyRoot (not (has "/tmp" $extraMountPaths)) -}}
+{{- $homeInTmp := and $readOnlyRoot (not (has "HOME" $additionalEnvNames)) -}}
 apiVersion: apps/v1
 kind: StatefulSet
 metadata:
@@ -49,6 +63,24 @@ spec:
         {{- range . }}
         - name: {{ . }}
         {{- end }}
+      {{- end }}
+      {{- if $writableEtc }}
+      initContainers:
+        # The entrypoint edits vernemq.conf and vm.args in /vernemq/etc, so
+        # with a read-only root that directory is an emptyDir seeded from the image.
+        - name: copy-etc
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command: ["cp", "-R", "/vernemq/etc/.", "/vernemq-etc/"]
+          resources:
+            {{ toYaml .Values.resources | nindent 12 }}
+          volumeMounts:
+            - name: vernemq-etc
+              mountPath: /vernemq-etc
+          {{- with .Values.containerSecurityContext }}
+          securityContext:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
       {{- end }}
       containers:
         - name: {{ .Chart.Name }}
@@ -109,6 +141,11 @@ spec:
             - name: DOCKER_VERNEMQ_LISTENER__SSL__KEYFILE
               value: "/etc/ssl/vernemq/tls.key"
             {{- end }}
+            {{- if $homeInTmp }}
+            # vernemq ping and vmq-admin create .erlang.cookie in HOME.
+            - name: HOME
+              value: /tmp
+            {{- end }}
             {{- if .Values.additionalEnv }}
             {{ toYaml .Values.additionalEnv | nindent 12 }}
             {{- end }}
@@ -149,6 +186,14 @@ spec:
               mountPath: /vernemq/log
             - name: data
               mountPath: /vernemq/data
+            {{- if $writableEtc }}
+            - name: vernemq-etc
+              mountPath: /vernemq/etc
+            {{- end }}
+            {{- if $writableTmp }}
+            - name: vernemq-tmp
+              mountPath: /tmp
+            {{- end }}
             {{- range .Values.secretMounts }}
             - name: {{ .name }}
               mountPath: {{ .path }}
@@ -213,6 +258,14 @@ spec:
       volumes:
         - name: logs
           emptyDir: {}
+        {{- if $writableEtc }}
+        - name: vernemq-etc
+          emptyDir: {}
+        {{- end }}
+        {{- if $writableTmp }}
+        - name: vernemq-tmp
+          emptyDir: {}
+        {{- end }}
         {{- range .Values.secretMounts }}
         - name: {{ .name }}
           secret:

@@ -46,6 +46,10 @@ This starts a new node that listens on 1883 for MQTT connections and on 8080 for
 
     docker run -e "DOCKER_VERNEMQ_ACCEPT_EULA=yes" -e "DOCKER_VERNEMQ_ALLOW_ANONYMOUS=on" --name vernemq1 -d vernemq/vernemq
 
+To run with a read-only root filesystem, give `/tmp` a tmpfs and make it `HOME`, where `vernemq ping` and `vmq-admin` create `.erlang.cookie`. The image's volumes keep `/vernemq/etc`, `/vernemq/data` and `/vernemq/log` writable.
+
+    docker run --read-only --tmpfs /tmp -e HOME=/tmp -e "DOCKER_VERNEMQ_ACCEPT_EULA=yes" --name vernemq1 -d vernemq/vernemq
+
 #### Autojoining a VerneMQ cluster
 
 This allows a newly started container to automatically join a VerneMQ cluster. Assuming you started your first node like the example above you could autojoin the cluster (which currently consists of a single container 'vernemq1') like the following:
