@@ -57,7 +57,7 @@ spec:
           ports:
             - containerPort: 1883
               name: mqtt
-            - containerPort: 8883
+            - containerPort: {{ if .Values.service.mqtts.enabled }}{{ .Values.service.mqtts.port }}{{ else }}8883{{ end }}
               name: mqtts
             - containerPort: 4369
               name: epmd
@@ -65,7 +65,7 @@ spec:
               name: vmq
             - containerPort: 8080
               name: ws
-            - containerPort: 8443
+            - containerPort: {{ if .Values.service.wss.enabled }}{{ .Values.service.wss.port }}{{ else }}8443{{ end }}
               name: wss
             - containerPort: 8888
               name: api
