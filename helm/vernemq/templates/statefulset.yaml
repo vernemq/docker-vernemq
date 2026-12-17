@@ -1,4 +1,7 @@
-{{- $readOnlyRoot := dig "readOnlyRootFilesystem" false (.Values.containerSecurityContext | default dict) -}}
+{{- $readOnlyRoot := false -}}
+{{- if .Values.containerSecurityContext -}}
+{{- $readOnlyRoot = .Values.containerSecurityContext.readOnlyRootFilesystem | default false -}}
+{{- end -}}
 {{- /* With a read-only root the chart provides what the entrypoint and nodetool
 write, except where extraVolumeMounts or additionalEnv already do. */ -}}
 {{- $extraMountPaths := list -}}
