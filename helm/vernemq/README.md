@@ -51,6 +51,7 @@ The following table lists the configurable parameters of the VerneMQ chart and t
 Parameter | Description | Default
 --------- | ----------- | -------
 `additionalEnv` | additional environment variables | see [values.yaml](values.yaml)
+`containerSecurityContext` | securityContext for the VerneMQ container, and for its init container when the root filesystem is read-only; see [Read-only root filesystem](#read-only-root-filesystem) | not set
 `envFrom` | additional envFrom configmaps or secrets | see [values.yaml](values.yaml)
 `image.pullPolicy` | container image pull policy | `IfNotPresent`
 `image.repository` | container image repository | `vernemq/vernemq`
@@ -248,3 +249,15 @@ additionalEnv:
 ```
 
 > **Tip**: Cert-Manager includes both CA and TLS certificate in the `tls.crt` file.
+
+### Read-only root filesystem
+
+At start the image's entrypoint edits `vernemq.conf` and `vm.args` in `/vernemq/etc` and writes to `/tmp`, and `vernemq ping` and `vmq-admin` create `.erlang.cookie` in `HOME`. When `containerSecurityContext.readOnlyRootFilesystem` is `true`, the chart mounts an emptyDir at `/vernemq/etc`, which an init container fills from the image, and one at `/tmp`, and sets `HOME` to `/tmp`. It leaves out the `/vernemq/etc` or `/tmp` volume when `extraVolumeMounts` already mounts that path, and `HOME` when `additionalEnv` sets it:
+
+```yaml
+containerSecurityContext:
+  readOnlyRootFilesystem: true
+  allowPrivilegeEscalation: false
+  capabilities:
+    drop: ["ALL"]
+```

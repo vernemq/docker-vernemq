@@ -134,9 +134,14 @@ securityContext:
   fsGroup: 10000
 
 # Security context (for the containers, uncomment if needed; default is no specific container-level security context)
+# With readOnlyRootFilesystem: true the chart mounts emptyDirs where VerneMQ
+# writes at start: /vernemq/etc, copied from the image by an init container,
+# and /tmp, which also becomes HOME for .erlang.cookie.
 # containerSecurityContext:
-  # privileged: ...
-  # ...
+  # readOnlyRootFilesystem: true
+  # allowPrivilegeEscalation: false
+  # capabilities:
+  #   drop: ["ALL"]
 
 ## If RBAC is enabled on the cluster,VerneMQ needs a service account
 ## with permissisions sufficient to list pods
